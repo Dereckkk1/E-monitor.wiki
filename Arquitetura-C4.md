@@ -13,8 +13,8 @@ Os diagramas são `flowchart` do Mermaid com as convenções visuais do C4. A si
 | Azul-escuro | Pessoa |
 | Azul | O sistema (nível 1) ou um contêiner (níveis 2 e 3) |
 | Azul-claro | Componente dentro de um contêiner |
-| Cinza | Sistema externo |
-| Caixa tracejada | Fronteira (Cloudflare, VM, processo da API) |
+| Cinza | Sistema externo, marcado `[Externo]` |
+| Caixa tracejada | Fronteira (Cloudflare, VM ou o processo da API). O nome dela vem na frase acima do diagrama, porque título dentro da caixa acaba cortado pelas setas. |
 
 O tipo aparece entre colchetes em cada caixa, por exemplo `[Pessoa]` ou `[Go 1.26]`. O texto de cada nível descreve todos os elementos, para a leitura não depender do desenho.
 
@@ -26,17 +26,17 @@ O E-monitor **observa passivamente** os streams públicos das emissoras. Ele nã
 
 ```mermaid
 flowchart LR
-  op["<b>Operador / Administrador</b><br/>[Pessoa]<br/>Equipe interna"]
-  cli["<b>Cliente / agência</b><br/>[Pessoa]<br/>Anunciante"]
-  integ["<b>Sistemas integradores</b><br/>[Sistema externo]<br/>Leem a API"]
-  ia["<b>Assistentes de IA</b><br/>[Sistema externo]<br/>Clientes MCP"]
-  hub["<b>Central de Clientes</b><br/>[Sistema externo]<br/>Login único"]
+  op["<b>Operador</b><br/>[Pessoa]<br/>Equipe interna"]
+  cli["<b>Cliente</b><br/>[Pessoa]<br/>Anunciante ou<br/>agência"]
+  integ["<b>Integradores</b><br/>[Externo]<br/>Leem a API"]
+  ia["<b>Assistentes<br/>de IA</b><br/>[Externo]<br/>Clientes MCP"]
+  hub["<b>Central de<br/>Clientes</b><br/>[Externo]<br/>Login único"]
 
-  emon["<b>E-monitor</b><br/>[Sistema]<br/>Detecta comerciais nos<br/>streams e guarda a prova"]
+  emon["<b>E-monitor</b><br/>[Sistema]<br/>Detecta<br/>comerciais e<br/>guarda a prova"]
 
-  radio["<b>Emissoras AM/FM</b><br/>[Sistema externo]<br/>Streams públicos"]
-  smtp["<b>Servidor SMTP</b><br/>[Sistema externo]<br/>Alertas e convites"]
-  r2["<b>Backup externo</b><br/>[Sistema externo]<br/>Cópia do banco"]
+  radio["<b>Emissoras</b><br/>[Externo]<br/>Streams<br/>públicos"]
+  smtp["<b>SMTP</b><br/>[Externo]<br/>Alertas e<br/>convites"]
+  r2["<b>Backup<br/>externo</b><br/>[Externo]<br/>Cópia do banco"]
 
   op -->|opera| emon
   cli -->|consulta| emon
@@ -75,31 +75,33 @@ flowchart LR
 
 Tudo que roda no servidor sobe como contêiner Docker, orquestrado por Docker Compose. O frontend é publicado numa CDN à parte. O núcleo é um **monólito Go deliberado**: um único binário faz API, captura, matching, evidência e jobs, porque o gargalo é I/O e ffmpeg, e um processo só simplifica o deploy.
 
+A caixa tracejada de cima é a Cloudflare (frontend e túnel). A de baixo é a VM Linux com Docker Compose.
+
 ```mermaid
 flowchart TB
   op["<b>Operador</b><br/>[Pessoa]"]
-  cli["<b>Cliente / agência</b><br/>[Pessoa]"]
-  integ["<b>Integradores</b><br/>[Sistema externo]"]
+  cli["<b>Cliente</b><br/>[Pessoa]"]
+  integ["<b>Integradores</b><br/>[Externo]"]
 
-  subgraph cf["Cloudflare"]
-    spa["<b>Frontend SPA</b><br/>[React 19, Vite 8]"]
+  subgraph cf[" "]
+    spa["<b>Frontend SPA</b><br/>[React, Vite]"]
     tun["<b>Tunnel</b><br/>[cloudflared]"]
   end
 
-  radio["<b>Emissoras</b><br/>[Sistema externo]"]
+  radio["<b>Emissoras</b><br/>[Externo]"]
 
-  subgraph vm["VM Linux · Docker Compose"]
-    api["<b>API e núcleo</b><br/>[Go 1.26]<br/>REST, captura, matching,<br/>evidência e jobs"]
+  subgraph vm[" "]
+    api["<b>API e núcleo</b><br/>[Go 1.26]<br/>REST, captura,<br/>matching,<br/>evidência, jobs"]
     nats["<b>NATS</b><br/>[eventos]"]
     fp["<b>Fingerprint</b><br/>[Python]"]
-    pg[("<b>PostgreSQL 16</b>")]
+    pg[("<b>PostgreSQL</b><br/>[16]")]
     s3[("<b>MinIO</b><br/>[S3]")]
     bkp["<b>Backup</b><br/>[pg_dump]"]
-    obs["<b>Observabilidade</b><br/>[Prometheus, Grafana,<br/>Alertmanager, Jaeger]"]
+    obs["<b>Observabilidade</b><br/>[Prometheus,<br/>Grafana,<br/>Alertmanager,<br/>Jaeger]"]
   end
 
-  smtp["<b>SMTP</b><br/>[Sistema externo]"]
-  r2["<b>Backup externo</b><br/>[Sistema externo]"]
+  smtp["<b>SMTP</b><br/>[Externo]"]
+  r2["<b>Backup<br/>externo</b><br/>[Externo]"]
 
   op --> spa
   cli --> spa
@@ -111,9 +113,9 @@ flowchart TB
   api --> pg
   api --> s3
   api --> smtp
+  api -.->|métricas e traces| obs
   nats --> fp
   fp --> pg
-  api -.->|métricas e traces| obs
   bkp --> pg
   bkp --> r2
 
@@ -155,17 +157,17 @@ O processo `api` é onde mora quase tudo. Os componentes abaixo são pacotes Go 
 ```mermaid
 flowchart TB
   spa["<b>Frontend SPA</b><br/>[Contêiner]"]
-  integ["<b>Integradores</b><br/>[Sistema externo]"]
-  ia["<b>Assistentes de IA</b><br/>[Sistema externo]"]
+  integ["<b>Integradores</b><br/>[Externo]"]
+  ia["<b>Assistentes<br/>de IA</b><br/>[Externo]"]
 
   subgraph api[" "]
-    router["<b>Router REST</b><br/>[chi + middlewares]"]
-    auth["<b>Autenticação e escopo</b><br/>[JWT, chave de API]"]
-    handlers["<b>Handlers de domínio</b><br/>[api/handlers]"]
+    router["<b>Router REST</b><br/>[chi]"]
+    auth["<b>Autenticação</b><br/>[JWT, chave]"]
+    handlers["<b>Handlers</b><br/>[api/handlers]"]
     mcp["<b>Servidor MCP</b><br/>[mcp]"]
-    acoes["<b>Ações compartilhadas</b><br/>[acoes]"]
-    catalog["<b>Catálogo e categorização</b><br/>[catalog, categorizer]"]
-    extras["<b>Pós-venda e gravação</b><br/>[postsale, recording]"]
+    acoes["<b>Ações</b><br/>[acoes]"]
+    catalog["<b>Catálogo e<br/>categorização</b><br/>[catalog]"]
+    extras["<b>Pós-venda e<br/>gravação</b><br/>[postsale,<br/>recording]"]
   end
 
   pg[("<b>PostgreSQL</b>")]
@@ -200,21 +202,21 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-  radio["<b>Emissoras</b><br/>[Sistema externo]"]
+  radio["<b>Emissoras</b><br/>[Externo]"]
 
   subgraph api[" "]
-    ing["<b>Workers de captura</b><br/>[ingestor + ffmpeg]"]
-    match["<b>Motor de matching</b><br/>[match]"]
-    idx["<b>Índice em memória</b><br/>[index]"]
+    ing["<b>Workers de<br/>captura</b><br/>[ingestor]"]
+    match["<b>Matching</b><br/>[match]"]
+    idx["<b>Índice em<br/>memória</b><br/>[index]"]
     sup["<b>Supervisor</b><br/>[supervisor]"]
-    ev["<b>Evidência e auditoria</b><br/>[evidence, audit]"]
+    ev["<b>Evidência e<br/>auditoria</b><br/>[evidence]"]
     wh["<b>Webhooks</b><br/>[webhook]"]
-    cat["<b>Catálogo e categorização</b><br/>[catalog]"]
+    cat["<b>Catálogo</b><br/>[catalog]"]
   end
 
   s3[("<b>MinIO</b>")]
   pg[("<b>PostgreSQL</b>")]
-  integ["<b>Integradores</b><br/>[Sistema externo]"]
+  integ["<b>Integradores</b><br/>[Externo]"]
 
   radio -->|áudio| ing
   ing -->|janelas de 4 s| match
@@ -235,16 +237,6 @@ flowchart TB
   classDef componente fill:#85bbf0,stroke:#5d82a8,color:#000000
   class radio,integ externo
   class pg,s3 container
-  class sup,ing,match,idx,ev,cat,wh componente
-  style api fill:none,stroke:#888,stroke-dasharray:6 4
-
-  classDef pessoa fill:#08427b,stroke:#052e56,color:#ffffff
-  classDef sistema fill:#1168bd,stroke:#0b4884,color:#ffffff
-  classDef externo fill:#6b6b6b,stroke:#4d4d4d,color:#ffffff
-  classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff
-  classDef componente fill:#85bbf0,stroke:#5d82a8,color:#000000
-  class radio,integ externo
-  class nats,pg,s3 container
   class sup,ing,match,idx,ev,cat,wh componente
   style api fill:none,stroke:#888,stroke-dasharray:6 4
 ```
@@ -274,14 +266,14 @@ A caixa tracejada é a VM Linux no Google Cloud.
 ```mermaid
 flowchart TB
   u(["Usuário"])
-  gh["<b>GitHub Actions</b>"]
-  tunnel["<b>Cloudflare Tunnel</b><br/>API em HTTPS"]
-  pages["<b>Cloudflare Pages</b><br/>frontend"]
+  gh["<b>GitHub<br/>Actions</b>"]
+  tunnel["<b>Cloudflare<br/>Tunnel</b><br/>API em HTTPS"]
+  pages["<b>Cloudflare<br/>Pages</b><br/>frontend"]
 
   subgraph vm[" "]
-    run["<b>Runner do GitHub</b><br/>só no deploy"]
-    dc["<b>Docker Compose</b><br/>api · fingerprint · postgres<br/>nats · minio · backup<br/>observabilidade"]
-    disk[("<b>Discos persistentes</b><br/>banco · evidências · masters")]
+    run["<b>Runner do<br/>GitHub</b><br/>só no deploy"]
+    dc["<b>Docker<br/>Compose</b><br/>api, fingerprint,<br/>postgres, nats,<br/>minio, backup,<br/>observabilidade"]
+    disk[("<b>Discos<br/>persistentes</b><br/>banco,<br/>evidências,<br/>masters")]
   end
 
   u --> pages
@@ -290,9 +282,12 @@ flowchart TB
   gh -.->|jobs · o runner busca| run
   run -->|deploy.sh| dc
   dc --- disk
+
   classDef pessoa fill:#08427b,stroke:#052e56,color:#ffffff
+  classDef sistema fill:#1168bd,stroke:#0b4884,color:#ffffff
   classDef externo fill:#6b6b6b,stroke:#4d4d4d,color:#ffffff
   classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff
+  classDef componente fill:#85bbf0,stroke:#5d82a8,color:#000000
   class u pessoa
   class pages,tunnel,gh externo
   class dc,disk,run container

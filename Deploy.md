@@ -150,12 +150,12 @@ Navegador -> api.e-monitor.online -> Cloudflare Tunnel -> API (porta local da VM
 ```mermaid
 flowchart TB
   A(["Push no master"])
-  B["<b>backend-ci</b><br/>build, vet, testes, Sonar"]
-  C["<b>Aprovador</b><br/>Run workflow: deploy-backend"]
-  D["<b>Portão</b><br/>master e CI verde no SHA"]
-  E["<b>Runner na VM</b><br/>deploy.sh com DEPLOY_SHA"]
+  B["<b>backend-ci</b><br/>build, vet,<br/>testes, Sonar"]
+  C["<b>Aprovador</b><br/>Run workflow:<br/>deploy-backend"]
+  D["<b>Portão</b><br/>master e CI<br/>verde no SHA"]
+  E["<b>Runner na VM</b><br/>deploy.sh com<br/>DEPLOY_SHA"]
   F{"Salvaguardas<br/>passaram?"}
-  G(["API no ar e saudável"])
+  G(["API no ar"])
   H(["Deploy abortado"])
   A --> B
   B -->|verde| C

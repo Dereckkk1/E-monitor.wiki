@@ -13,10 +13,10 @@ O frontend **não** passa por estes workflows para ser publicado: o Cloudflare P
 ```mermaid
 flowchart TB
   P(["Push no master"])
-  CI["<b>backend-ci</b><br/>build · vet · testes · Sonar"]
-  MIR["<b>public-mirror</b><br/>espelho + trava"]
-  CFP["<b>Cloudflare Pages</b><br/>publica o frontend"]
-  G["<b>deploy-backend</b><br/>botão + portão"]
+  CI["<b>backend-ci</b><br/>build, vet,<br/>testes, Sonar"]
+  MIR["<b>public-mirror</b><br/>espelho +<br/>trava"]
+  CFP["<b>Cloudflare<br/>Pages</b><br/>publica o<br/>frontend"]
+  G["<b>deploy-backend</b><br/>botão +<br/>portão"]
   VM["<b>Runner na VM</b><br/>deploy.sh"]
   PUB(["Repo público"])
   FAIL(["Nada publicado"])

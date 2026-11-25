@@ -17,12 +17,12 @@ Além disso, o próprio portal tem telas de monitoramento (ver [no fim da págin
 ```mermaid
 flowchart TB
   API["<b>API (Go)</b><br/>/metrics"]
-  BK["<b>Serviço de backup</b>"]
+  BK["<b>Serviço de<br/>backup</b>"]
   NODE["<b>node-exporter</b>"]
   PROM["<b>Prometheus</b>"]
   GRAF["<b>Grafana</b><br/>3 dashboards"]
   AM["<b>Alertmanager</b>"]
-  CH(["Canal de notificação"])
+  CH(["Canal de<br/>notificação"])
   JG["<b>Jaeger</b><br/>traces"]
 
   BK -->|arquivos .prom| NODE
