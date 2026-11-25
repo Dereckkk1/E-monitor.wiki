@@ -97,14 +97,10 @@ sequenceDiagram
   GH->>P: Inicia o portão
   Note right of P: branch é master?
   P->>GH: CI verde neste SHA?
-  alt Não
-    GH-->>P: Não
-    Note right of P: deploy recusado
-  else Sim
-    GH-->>P: Sim
-    P->>R: Libera o deploy
-    Note right of R: SHA no origin/master?<br/>deploy.sh com DEPLOY_SHA<br/>resumo no run
-  end
+  GH-->>P: Resposta
+  Note right of P: se não estiver verde,<br/>o deploy é recusado aqui
+  P->>R: Libera o deploy
+  Note right of R: SHA no origin/master?<br/>deploy.sh com DEPLOY_SHA<br/>resumo no run
 ```
 
 1. **Só `master`.** O `deploy.sh` também barra outras branches.

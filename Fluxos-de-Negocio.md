@@ -93,11 +93,8 @@ sequenceDiagram
   participant S as Supervisor
   R->>W: Áudio contínuo
   Note right of W: segmentos AAC<br/>e PCM 16 kHz
-  loop A cada 2 s
-    W->>M: Janela de 4 s
-    Note right of M: hashes contra<br/>o índice
-  end
-  Note right of M: pontuação<br/>sustentada
+  W->>M: Janela de 4 s, a cada 2 s
+  Note right of M: hashes contra o índice,<br/>pontuação sustentada
   M->>S: Pendente (NATS)
   Note right of S: desambigua<br/>cortes em 60 s
 ```
@@ -114,14 +111,10 @@ sequenceDiagram
   S->>E: Confirmada (NATS)
   E->>DB: Detecção pendente
   Note right of E: recorta 60 s antes<br/>e depois e audita<br/>contra o mestre
-  alt Clipe contém o comercial
-    Note right of E: clipe m4a no MinIO
-    E->>DB: Evidência ok
-    Note right of DB: categoria<br/>pela cota
-    S->>WH: Enfileira o webhook
-  else Não contém
-    E->>DB: audit_rejected
-  end
+  E->>DB: Aprovada: evidência ok
+  Note right of DB: categoria<br/>pela cota
+  S->>WH: Enfileira o webhook
+  Note over E,DB: Reprovada: audit_rejected,<br/>fora de todas as contagens
 ```
 
 ### Passo a passo
@@ -188,15 +181,11 @@ sequenceDiagram
   Adm->>FE: Enviar pós-venda
   Note right of FE: gera mapa e<br/>gráficos (PNG)
   FE->>API: Sobe os PNGs e publica
-  Note right of API: mapa, KPIs e .zip<br/>no MinIO
-  alt Falha no MinIO
-    API-->>FE: Continua rascunho
-  else Tudo no ar
-    Note right of API: congela o documento
-    API->>M: 1 e-mail por pessoa
-    M->>D: Link pessoal
-  end
-  Note over D: abre o link sem login<br/>e vê o documento congelado
+  Note right of API: mapa, KPIs e .zip no<br/>MinIO. Se falhar, fica<br/>em rascunho e para aqui
+  Note right of API: congela o documento
+  API->>M: 1 e-mail por pessoa
+  M->>D: Link pessoal
+  Note over M,D: abre o link sem login<br/>e vê o documento congelado
 ```
 
 Pontos importantes:
