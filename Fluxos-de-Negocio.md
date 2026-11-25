@@ -22,27 +22,26 @@ O assistente tem 6 etapas, nesta ordem: **dados básicos, emissoras, conexão, m
 **Parte 1: material e fingerprint.**
 
 ```mermaid
-%%{init: {"sequence": {"actorMargin": 30, "width": 120, "boxMargin": 6, "noteMargin": 6}}}%%
+%%{init: {"sequence": {"actorMargin": 40, "width": 130, "noteMargin": 8, "boxMargin": 6}}}%%
 sequenceDiagram
-  autonumber
   actor Op as Operador
   participant API as Portal e API
   participant N as NATS
   participant FP as Fingerprint
-  participant IDX as Índice
-  Op->>API: Envia o áudio do material
-  API->>API: Valida e grava o mestre
+  Op->>API: Envia o áudio
+  Note right of API: valida e grava o mestre
   API->>N: fingerprint.generate
-  N->>FP: Pedido de fingerprint
-  FP->>FP: 5 variantes e hashes
+  N->>FP: Pedido
+  Note right of FP: 5 variantes e hashes
   FP->>N: index.reload
-  N->>IDX: Recarrega a quente
+  N->>API: Recarrega o índice
+  Note right of API: troca a quente
 ```
 
 **Parte 2: assistente de campanha até o monitoramento.**
 
 ```mermaid
-%%{init: {"sequence": {"actorMargin": 30, "width": 120, "boxMargin": 6, "noteMargin": 6}}}%%
+%%{init: {"sequence": {"actorMargin": 40, "width": 130, "noteMargin": 8, "boxMargin": 6}}}%%
 sequenceDiagram
   actor Op as Operador
   participant API as Portal e API
@@ -50,9 +49,9 @@ sequenceDiagram
   participant SUP as Supervisor
   Op->>API: Etapa 1: dados básicos
   API->>DB: Campanha programada
-  Op->>API: Etapa 2: emissoras-alvo
+  Op->>API: Etapa 2: emissoras
   Op->>API: Etapa 3: testa os streams
-  API-->>Op: Ping, stream e worker
+  API-->>Op: Ping, stream, worker
   Op->>API: Etapa 4: materiais
   Op->>API: Etapa 5: distribuição
   Op->>API: Etapa 6: preços
@@ -60,8 +59,8 @@ sequenceDiagram
   loop A cada 60 s
     SUP->>DB: O início chegou?
   end
-  SUP->>DB: programada → ativa
-  SUP->>SUP: 1 worker por emissora
+  SUP->>DB: programada para ativa
+  Note right of SUP: sobe 1 worker<br/>por emissora
 ```
 
 ### Passo a passo
@@ -86,46 +85,39 @@ sequenceDiagram
 **Parte 1: captura e detecção.**
 
 ```mermaid
-%%{init: {"sequence": {"actorMargin": 30, "width": 120, "boxMargin": 6, "noteMargin": 6}}}%%
+%%{init: {"sequence": {"actorMargin": 40, "width": 130, "noteMargin": 8, "boxMargin": 6}}}%%
 sequenceDiagram
-  autonumber
   participant R as Emissora
   participant W as Worker
   participant M as Matching
-  participant IDX as Índice
   participant S as Supervisor
   R->>W: Áudio contínuo
-  W->>W: Segmentos AAC e PCM
+  Note right of W: segmentos AAC<br/>e PCM 16 kHz
   loop A cada 2 s
     W->>M: Janela de 4 s
-    M->>IDX: Hashes da janela
-    IDX-->>M: Votos por material
+    Note right of M: hashes contra<br/>o índice
   end
-  M->>M: Pontuação sustentada?
+  Note right of M: pontuação<br/>sustentada
   M->>S: Pendente (NATS)
-  S->>S: Desambigua cortes
-  Note over S: Publica a confirmada
+  Note right of S: desambigua<br/>cortes em 60 s
 ```
 
 **Parte 2: evidência, categorização e entrega.**
 
 ```mermaid
-%%{init: {"sequence": {"actorMargin": 30, "width": 120, "boxMargin": 6, "noteMargin": 6}}}%%
+%%{init: {"sequence": {"actorMargin": 40, "width": 130, "noteMargin": 8, "boxMargin": 6}}}%%
 sequenceDiagram
-  autonumber
+  participant WH as Webhooks
   participant S as Supervisor
   participant E as Evidência
-  participant S3 as MinIO
   participant DB as PostgreSQL
-  participant WH as Webhooks
   S->>E: Confirmada (NATS)
   E->>DB: Detecção pendente
-  E->>E: Recorta 60 s antes e depois
-  E->>E: Audita contra o mestre
+  Note right of E: recorta 60 s antes<br/>e depois e audita<br/>contra o mestre
   alt Clipe contém o comercial
-    E->>S3: Clipe m4a
+    Note right of E: clipe m4a no MinIO
     E->>DB: Evidência ok
-    DB->>DB: Categoria pela cota
+    Note right of DB: categoria<br/>pela cota
     S->>WH: Enfileira o webhook
   else Não contém
     E->>DB: audit_rejected
@@ -154,26 +146,23 @@ Há duas histórias neste fluxo: o **cliente** consulta e exporta sozinho, e o *
 ### C1. O cliente consulta e exporta
 
 ```mermaid
-%%{init: {"sequence": {"actorMargin": 30, "width": 120, "boxMargin": 6, "noteMargin": 6}}}%%
+%%{init: {"sequence": {"actorMargin": 40, "width": 130, "noteMargin": 8, "boxMargin": 6}}}%%
 sequenceDiagram
-  autonumber
   actor Cli as Cliente
   participant FE as Frontend
   participant API as API
   participant DB as PostgreSQL
-  participant S3 as MinIO
   Cli->>FE: E-mail e senha
   FE->>API: POST /auth/login
-  API-->>FE: JWT (viewer + cliente)
+  API-->>FE: JWT com o cliente
   Cli->>FE: Abre Indicadores
   FE->>API: GET /insights
-  API->>API: Aplica o escopo
+  Note right of API: aplica o escopo
   API->>DB: Base in_slot + bonus
   API-->>FE: KPIs e gráficos
   Cli->>FE: Ouve uma evidência
   FE->>API: GET /evidence
-  API->>API: A tocada é dele?
-  API->>S3: Lê o clipe
+  Note right of API: confere o dono e<br/>lê o clipe no MinIO
   API-->>FE: Áudio (proxy)
   Cli->>FE: Exporta CSV ou PDF
 ```
@@ -187,30 +176,27 @@ Pontos importantes:
 ### C2. O administrador publica o pós-venda e o cliente abre pelo link
 
 ```mermaid
-%%{init: {"sequence": {"actorMargin": 30, "width": 120, "boxMargin": 6, "noteMargin": 6}}}%%
+%%{init: {"sequence": {"actorMargin": 40, "width": 130, "noteMargin": 8, "boxMargin": 6}}}%%
 sequenceDiagram
-  autonumber
   actor Adm as Admin
   participant FE as Frontend
   participant API as API
-  participant S3 as MinIO
   participant M as SMTP
   actor D as Destinatário
   Adm->>FE: Escopo, texto e valores
   FE->>API: Salva o rascunho
   Adm->>FE: Enviar pós-venda
-  FE->>FE: Gera mapa e gráficos
+  Note right of FE: gera mapa e<br/>gráficos (PNG)
   FE->>API: Sobe os PNGs e publica
-  API->>S3: Mapa, KPIs e .zip
-  alt Falha no S3
-    API-->>FE: Fica em rascunho
+  Note right of API: mapa, KPIs e .zip<br/>no MinIO
+  alt Falha no MinIO
+    API-->>FE: Continua rascunho
   else Tudo no ar
-    API->>API: Congela o documento
+    Note right of API: congela o documento
     API->>M: 1 e-mail por pessoa
     M->>D: Link pessoal
   end
-  D->>API: Abre o link
-  API-->>D: Documento congelado
+  Note over D: abre o link sem login<br/>e vê o documento congelado
 ```
 
 Pontos importantes:
@@ -228,28 +214,24 @@ Pontos importantes:
 **Ator:** administrador. **Por quê:** o sistema só guarda áudio contínuo por 60 minutos. Para ter prova de um conteúdo específico (por exemplo, uma entrevista patrocinada), o administrador agenda a gravação antes. Ela **não recupera o passado**.
 
 ```mermaid
-%%{init: {"sequence": {"actorMargin": 30, "width": 120, "boxMargin": 6, "noteMargin": 6}}}%%
+%%{init: {"sequence": {"actorMargin": 40, "width": 130, "noteMargin": 8, "boxMargin": 6}}}%%
 sequenceDiagram
-  autonumber
   actor Adm as Admin
   participant API as API
-  participant G as Gerenciador
   participant FF as ffmpeg
+  participant G as Gerenciador
   participant S3 as MinIO
   Adm->>API: Emissora, dia e horário
-  Note over API: status programada
+  Note right of API: status programada
   loop A cada 15 s
-    G->>G: Começa em até 20 s?
+    Note right of G: começa em até 20 s?
   end
   G->>FF: Inicia a captura
-  FF->>FF: Pedaços de 1 min
-  Note over G,FF: Fim da janela
-  G->>G: Apara, junta e confere
+  Note right of FF: pedaços de 1 min
+  Note right of G: fim da janela:<br/>apara, junta, confere
   G->>S3: Arquivo m4a
-  Note over G: concluida ou parcial
-  Adm->>API: Abre o editor
-  API-->>Adm: Forma de onda
-  Adm->>API: Marca os trechos
+  Note right of G: concluida ou parcial
+  Adm->>API: Abre o editor e marca trechos
   API->>FF: Corta os trechos
   API-->>Adm: MP3 ou .zip
 ```

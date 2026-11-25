@@ -87,24 +87,23 @@ Duas execuções nunca rodam ao mesmo tempo, e uma execução em andamento nunca
 ### Os portões
 
 ```mermaid
-%%{init: {"sequence": {"actorMargin": 30, "width": 120, "boxMargin": 6, "noteMargin": 6}}}%%
+%%{init: {"sequence": {"actorMargin": 40, "width": 130, "noteMargin": 8, "boxMargin": 6}}}%%
 sequenceDiagram
-  autonumber
   actor A as Aprovador
   participant GH as GitHub Actions
   participant P as Portão
   participant R as Runner na VM
   A->>GH: Run workflow + motivo
   GH->>P: Inicia o portão
-  P->>P: Branch é master?
+  Note right of P: branch é master?
   P->>GH: CI verde neste SHA?
   alt Não
-    P-->>A: Deploy recusado
+    GH-->>P: Não
+    Note right of P: deploy recusado
   else Sim
+    GH-->>P: Sim
     P->>R: Libera o deploy
-    R->>R: SHA no origin/master?
-    R->>R: deploy.sh (DEPLOY_SHA)
-    R-->>A: Resumo do run
+    Note right of R: SHA no origin/master?<br/>deploy.sh com DEPLOY_SHA<br/>resumo no run
   end
 ```
 
