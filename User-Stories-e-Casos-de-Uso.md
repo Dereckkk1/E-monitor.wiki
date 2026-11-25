@@ -21,41 +21,36 @@
 
 ```mermaid
 flowchart LR
-  OP(["Operador<br/>(equipe interna)"])
-  CL(["Cliente / agência<br/>(viewer)"])
+  OP(["Operador"])
+  CL(["Cliente / agência"])
   INT(["Sistema integrador"])
-  SYS(["Sistema<br/>(automático)"])
+  SYS(["Sistema (automático)"])
 
   subgraph GOP["Operação"]
-    direction TB
     UC1(["UC01 Cadastrar emissora e cliente"])
     UC2(["UC02 Enviar material de áudio"])
     UC3(["UC03 Criar campanha pelo assistente"])
-    UC6(["UC06 Registrar veiculação manual em lote"])
+    UC6(["UC06 Veiculação manual em lote"])
     UC8(["UC08 Operar a saúde do sistema"])
-    UC9(["UC09 Administrar usuários e permissões"])
+    UC9(["UC09 Administrar usuários"])
     UC10(["UC10 Publicar pós-venda"])
     UC11(["UC11 Programar e editar gravação"])
   end
 
   subgraph GCON["Consulta e comprovação"]
-    direction TB
     UC5(["UC05 Consultar grade e evidência"])
-    UC7(["UC07 Ver indicadores, mapa e relatórios"])
+    UC7(["UC07 Indicadores, mapa e relatórios"])
     UC12(["UC12 Abrir o pós-venda pelo link"])
   end
 
   subgraph GAUT["Autônomos e integração"]
-    direction TB
     UC4(["UC04 Detectar veiculações 24/7"])
-    UC13(["UC13 Ler API e receber webhooks"])
+    UC13(["UC13 Ler a API e receber webhooks"])
   end
 
-  OP --> GOP
-  OP --> GCON
-  CL --> UC5
-  CL --> UC7
-  CL --> UC12
+  OP --> UC1 & UC2 & UC3 & UC6 & UC8 & UC9 & UC10 & UC11
+  OP --> UC5 & UC7
+  CL --> UC5 & UC7 & UC12
   SYS --> UC4
   INT --> UC13
 ```

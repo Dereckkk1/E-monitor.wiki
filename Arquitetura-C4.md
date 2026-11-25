@@ -6,7 +6,17 @@ O modelo C4 descreve o sistema em níveis, do mais amplo ao mais detalhado:
 2. **Contêineres**: as partes que rodam e se comunicam (processos, bancos, filas).
 3. **Componentes**: a estrutura interna do contêiner mais importante, a API em Go.
 
-Os diagramas são Mermaid. O suporte a C4 do Mermaid é recente e o layout é automático, então os elementos podem se reposicionar entre versões do GitHub. O texto de cada nível descreve todos os elementos, para a leitura não depender do desenho.
+Os diagramas são `flowchart` do Mermaid com as convenções visuais do C4. A sintaxe C4 própria do Mermaid ainda é experimental e, no GitHub, sobrepõe textos. Por isso a notação vem das cores e dos rótulos:
+
+| Cor | Elemento |
+|---|---|
+| Azul-escuro | Pessoa |
+| Azul | O sistema (nível 1) ou um contêiner (níveis 2 e 3) |
+| Azul-claro | Componente dentro de um contêiner |
+| Cinza | Sistema externo |
+| Caixa tracejada | Fronteira (Cloudflare, VM, processo da API) |
+
+O tipo aparece entre colchetes em cada caixa, por exemplo `[Pessoa]` ou `[Go 1.26]`. O texto de cada nível descreve todos os elementos, para a leitura não depender do desenho.
 
 ---
 
@@ -15,30 +25,36 @@ Os diagramas são Mermaid. O suporte a C4 do Mermaid é recente e o layout é au
 O E-monitor **observa passivamente** os streams públicos das emissoras. Ele não se conecta a sistemas das rádios e não usa captura por antena.
 
 ```mermaid
-C4Context
-  title Nível 1: Contexto do E-monitor
+flowchart LR
+  op["<b>Operador / Administrador</b><br/>[Pessoa]<br/>Equipe interna"]
+  cli["<b>Cliente / agência</b><br/>[Pessoa]<br/>Anunciante"]
+  integ["<b>Sistemas integradores</b><br/>[Sistema externo]<br/>Leem a API"]
+  ia["<b>Assistentes de IA</b><br/>[Sistema externo]<br/>Clientes MCP"]
+  hub["<b>Central de Clientes</b><br/>[Sistema externo]<br/>Login único"]
 
-  Person(op, "Operador / Administrador", "Equipe interna de checking e mídia. Cadastra, monta campanhas e investiga falhas.")
-  Person(cli, "Cliente / agência", "Anunciante que consulta veiculações, ouve provas e exporta relatórios.")
-  System_Ext(integ, "Sistemas integradores", "Software de terceiros que lê a API com chave e recebe webhooks.")
-  System_Ext(ia, "Assistentes de IA", "Clientes MCP que operam o sistema a pedido do administrador.")
+  emon["<b>E-monitor</b><br/>[Sistema]<br/>Detecta comerciais nos<br/>streams e guarda a prova"]
 
-  System(emon, "E-monitor", "Monitora streams de rádio 24/7, detecta comerciais por fingerprint, guarda evidência auditada e confronta com o plano contratado.")
+  radio["<b>Emissoras AM/FM</b><br/>[Sistema externo]<br/>Streams públicos"]
+  smtp["<b>Servidor SMTP</b><br/>[Sistema externo]<br/>Alertas e convites"]
+  r2["<b>Backup externo</b><br/>[Sistema externo]<br/>Cópia do banco"]
 
-  System_Ext(radio, "Emissoras AM/FM", "Streams públicos HTTP, Icecast, Shoutcast ou HLS.")
-  System_Ext(smtp, "Servidor SMTP", "Envia e-mails de alerta, boas-vindas e pós-venda.")
-  System_Ext(hub, "Central de Clientes", "Plataforma da empresa. Oferece entrada por SSO e a triagem de sugestões.")
-  System_Ext(r2, "Armazenamento externo de backup", "Cópia remota do backup diário do banco.")
+  op -->|opera| emon
+  cli -->|consulta| emon
+  integ <-->|REST e webhooks| emon
+  ia -->|MCP| emon
+  hub -->|SSO| emon
+  emon -->|lê o áudio 24/7| radio
+  emon -->|e-mails| smtp
+  emon -->|backup diário| r2
 
-  Rel(radio, emon, "Áudio contínuo", "HTTP/Icecast/HLS")
-  Rel(op, emon, "Opera e configura", "HTTPS")
-  Rel(cli, emon, "Consulta e exporta", "HTTPS")
-  Rel(integ, emon, "Lê veiculações", "REST + chave de API")
-  Rel(emon, integ, "Notifica veiculações", "Webhook assinado (HMAC)")
-  Rel(ia, emon, "Consulta e propõe ações", "MCP sobre HTTPS, OAuth 2.1")
-  Rel(emon, smtp, "Envia e-mails", "SMTP")
-  Rel(hub, emon, "Encaminha usuário já autenticado", "SSO")
-  Rel(emon, r2, "Envia backup diário", "S3 API")
+  classDef pessoa fill:#08427b,stroke:#052e56,color:#ffffff
+  classDef sistema fill:#1168bd,stroke:#0b4884,color:#ffffff
+  classDef externo fill:#6b6b6b,stroke:#4d4d4d,color:#ffffff
+  classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff
+  classDef componente fill:#85bbf0,stroke:#5d82a8,color:#000000
+  class op,cli pessoa
+  class emon sistema
+  class integ,ia,hub,radio,smtp,r2 externo
 ```
 
 | Elemento | Papel |
@@ -60,54 +76,57 @@ C4Context
 Tudo que roda no servidor sobe como contêiner Docker, orquestrado por Docker Compose. O frontend é publicado numa CDN à parte. O núcleo é um **monólito Go deliberado**: um único binário faz API, captura, matching, evidência e jobs, porque o gargalo é I/O e ffmpeg, e um processo só simplifica o deploy.
 
 ```mermaid
-C4Container
-  title Nível 2: Contêineres do E-monitor
+flowchart TB
+  op["<b>Operador</b><br/>[Pessoa]"]
+  cli["<b>Cliente / agência</b><br/>[Pessoa]"]
+  integ["<b>Integradores</b><br/>[Sistema externo]"]
 
-  Person(op, "Operador / Administrador", "Equipe interna")
-  Person(cli, "Cliente / agência", "Anunciante")
-  System_Ext(integ, "Sistemas integradores", "API + webhooks")
-  System_Ext(radio, "Emissoras AM/FM", "Streams públicos")
-  System_Ext(smtp, "Servidor SMTP", "E-mails")
-  System_Ext(r2, "Backup externo", "Cópia remota do banco")
+  subgraph cf["Cloudflare"]
+    spa["<b>Frontend SPA</b><br/>[React 19, Vite 8]"]
+    tun["<b>Tunnel</b><br/>[cloudflared]"]
+  end
 
-  Container(spa, "Frontend SPA", "React 19, Vite 8, Cloudflare Pages", "Portal de operação e do cliente. Publicado a cada push no master.")
-  Container(tunnel, "Cloudflare Tunnel", "cloudflared", "Expõe a API em HTTPS sem abrir portas na VM.")
+  radio["<b>Emissoras</b><br/>[Sistema externo]"]
 
-  System_Boundary(vm, "Servidor de aplicação (VM no Google Cloud, Docker Compose)") {
-    Container(api, "API e núcleo", "Go 1.26, chi", "REST, supervisor de workers, captura com ffmpeg, matching, evidência, auditoria e jobs.")
-    Container(fp, "Serviço de fingerprint", "Python 3.11, numpy/scipy", "Gera as variantes de simulação de broadcast e os hashes de cada material.")
-    Container(clap, "Verificador neural", "Python, CLAP", "Embeddings de áudio. Provisionado, fora do caminho crítico.")
-    ContainerDb(pg, "PostgreSQL 16", "SQL", "Catálogo, detecções (partições mensais), usuários, regras, preços.")
-    Container(nats, "NATS 2.10", "Mensageria", "Eventos internos: fingerprint, recarga do índice, detecções.")
-    ContainerDb(s3, "MinIO", "API S3", "Evidências em áudio, anexos e arquivos de apoio.")
-    Container(backup, "Serviço de backup", "pg_dump, aws-cli", "Backup diário com cópia remota e métrica de último sucesso.")
-    Container(prom, "Prometheus", "Métricas", "Coleta métricas da API e do node-exporter e avalia alertas.")
-    Container(graf, "Grafana", "Dashboards", "Painéis provisionados por arquivo.")
-    Container(alert, "Alertmanager", "Alertas", "Roteia alertas disparados pelo Prometheus.")
-    Container(jaeger, "Jaeger", "OpenTelemetry", "Traces distribuídos amostrados.")
-  }
+  subgraph vm["VM Linux · Docker Compose"]
+    api["<b>API e núcleo</b><br/>[Go 1.26]<br/>REST, captura, matching,<br/>evidência e jobs"]
+    nats["<b>NATS</b><br/>[eventos]"]
+    fp["<b>Fingerprint</b><br/>[Python]"]
+    pg[("<b>PostgreSQL 16</b>")]
+    s3[("<b>MinIO</b><br/>[S3]")]
+    bkp["<b>Backup</b><br/>[pg_dump]"]
+    obs["<b>Observabilidade</b><br/>[Prometheus, Grafana,<br/>Alertmanager, Jaeger]"]
+  end
 
-  Rel(cli, spa, "Usa", "HTTPS")
-  Rel(op, spa, "Usa", "HTTPS")
-  Rel(spa, tunnel, "Chama a API", "JSON/HTTPS + JWT")
-  Rel(tunnel, api, "Encaminha", "HTTP local")
-  Rel(integ, tunnel, "Lê veiculações", "REST + chave")
-  Rel(api, integ, "Webhooks assinados", "HTTPS")
-  Rel(radio, api, "Áudio 24/7 (ffmpeg)", "HTTP/Icecast/HLS")
-  Rel(api, pg, "Lê e grava", "SQL")
-  Rel(api, s3, "Guarda e serve evidências", "S3")
-  Rel(api, nats, "Publica e assina eventos", "NATS")
-  Rel(nats, fp, "fingerprint.generate", "NATS")
-  Rel(fp, pg, "Grava hashes", "SQL")
-  Rel(fp, nats, "index.reload", "NATS")
-  Rel(api, clap, "Verificação em casos incertos", "HTTP")
-  Rel(api, smtp, "Envia e-mails", "SMTP")
-  Rel(backup, pg, "Dump diário", "pg_dump")
-  Rel(backup, r2, "Cópia remota", "S3 API")
-  Rel(prom, api, "Coleta /metrics", "HTTP")
-  Rel(prom, alert, "Dispara alertas", "HTTP")
-  Rel(graf, prom, "Consulta", "PromQL")
-  Rel(api, jaeger, "Envia spans", "OTLP gRPC")
+  smtp["<b>SMTP</b><br/>[Sistema externo]"]
+  r2["<b>Backup externo</b><br/>[Sistema externo]"]
+
+  op --> spa
+  cli --> spa
+  spa -->|JSON + JWT| tun
+  integ -->|REST + chave| tun
+  tun --> api
+  radio -->|áudio| api
+  api --> nats
+  api --> pg
+  api --> s3
+  api --> smtp
+  nats --> fp
+  fp --> pg
+  api -.->|métricas e traces| obs
+  bkp --> pg
+  bkp --> r2
+
+  classDef pessoa fill:#08427b,stroke:#052e56,color:#ffffff
+  classDef sistema fill:#1168bd,stroke:#0b4884,color:#ffffff
+  classDef externo fill:#6b6b6b,stroke:#4d4d4d,color:#ffffff
+  classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff
+  classDef componente fill:#85bbf0,stroke:#5d82a8,color:#000000
+  class op,cli pessoa
+  class integ,radio,smtp,r2 externo
+  class spa,tun,api,nats,fp,pg,s3,bkp,obs container
+  style cf fill:none,stroke:#888,stroke-dasharray:6 4
+  style vm fill:none,stroke:#888,stroke-dasharray:6 4
 ```
 
 | Contêiner | Responsabilidade |
@@ -131,55 +150,103 @@ Outros serviços auxiliares no Compose: `migrate` (aplica as migrações e sai),
 
 O processo `api` é onde mora quase tudo. Os componentes abaixo são pacotes Go em `workers/internal/`.
 
+**Caminho HTTP** (portal, integradores e assistentes de IA). A caixa tracejada é o processo `api`:
+
 ```mermaid
-C4Component
-  title Nível 3: Componentes do contêiner API e núcleo (Go)
+flowchart TB
+  spa["<b>Frontend SPA</b><br/>[Contêiner]"]
+  integ["<b>Integradores</b><br/>[Sistema externo]"]
+  ia["<b>Assistentes de IA</b><br/>[Sistema externo]"]
 
-  Container(spa, "Frontend SPA", "React", "Portal")
-  Container(nats, "NATS", "Mensageria", "Eventos")
-  ContainerDb(pg, "PostgreSQL", "SQL", "Dados")
-  ContainerDb(s3, "MinIO", "S3", "Evidências")
-  System_Ext(radio, "Emissoras", "Streams")
-  System_Ext(integ, "Integradores", "API e webhooks")
+  subgraph api[" "]
+    router["<b>Router REST</b><br/>[chi + middlewares]"]
+    auth["<b>Autenticação e escopo</b><br/>[JWT, chave de API]"]
+    handlers["<b>Handlers de domínio</b><br/>[api/handlers]"]
+    mcp["<b>Servidor MCP</b><br/>[mcp]"]
+    acoes["<b>Ações compartilhadas</b><br/>[acoes]"]
+    catalog["<b>Catálogo e categorização</b><br/>[catalog, categorizer]"]
+    extras["<b>Pós-venda e gravação</b><br/>[postsale, recording]"]
+  end
 
-  Container_Boundary(api, "API e núcleo (Go)") {
-    Component(router, "Router REST", "chi", "Cerca de 18 domínios de rotas. Middlewares: JWT, papéis, CORS, telemetria, bloqueio de IP, tracing.")
-    Component(auth, "Autenticação e escopo", "auth/", "JWT HS256, bcrypt, chaves de API, limites de taxa e escopo por cliente.")
-    Component(handlers, "Handlers de domínio", "api/handlers/", "Estações, clientes, campanhas, materiais, regras, preços, detecções, relatórios, insights.")
-    Component(catalog, "Catálogo e categorização", "catalog/, categorizer/", "Repositórios, regras de distribuição, fechamento por cota, grade diária, reconciliador de projeções.")
-    Component(supervisor, "Supervisor", "supervisor/", "Um worker por emissora ativa, ciclo de vida da campanha, desambiguação de cortes, watchdog.")
-    Component(ingestor, "Workers de captura", "ingestor/", "ffmpeg com segmentos AAC em disco e PCM 16 kHz, anel de 35 s, janelas de 4 s a cada 2 s.")
-    Component(match, "Motor de matching", "match/", "Histograma de deslocamentos, máquina de estados por emissora e comercial, cooldown.")
-    Component(index, "Índice em memória", "index/", "Hashes dos materiais ativos. Recarga por NATS e reconciliação periódica.")
-    Component(evidence, "Evidência e auditoria", "evidence/, audit/, segments/", "Recorta o clipe, audita contra o mestre, envia ao S3 e grava detecção e projeção.")
-    Component(webhook, "Webhooks", "webhook/", "Outbox no banco, entrega com HMAC, reentrega e dead-letter.")
-    Component(jobs, "Jobs de operação", "calibration/, campaignalerts/, fingerprintqueue/, assertiveness/", "Calibração por emissora, retenção, partições, e-mails de alerta, fila de fingerprint.")
-    Component(extras, "Pós-venda, gravação e MCP", "postsale/, recording/, mcp/, acoes/", "Fechamento congelado, gravação programada, servidor MCP e ações compartilhadas.")
-    Component(obs, "Observabilidade", "metrics/, observability/, reqmetrics/", "Métricas Prometheus, OpenTelemetry e telemetria por rota.")
-  }
+  pg[("<b>PostgreSQL</b>")]
+  s3[("<b>MinIO</b>")]
 
-  Rel(spa, router, "Chama", "JSON/HTTPS")
-  Rel(integ, router, "Chama", "REST + chave")
-  Rel(router, auth, "Valida token e escopo")
-  Rel(router, handlers, "Despacha")
-  Rel(handlers, catalog, "Usa")
-  Rel(handlers, extras, "Usa")
-  Rel(catalog, pg, "Lê e grava", "SQL")
-  Rel(radio, ingestor, "Áudio", "HTTP/HLS")
-  Rel(supervisor, ingestor, "Sobe e derruba")
-  Rel(ingestor, match, "Janelas de PCM")
-  Rel(match, index, "Consulta hashes")
-  Rel(index, pg, "Carga inicial", "SQL")
-  Rel(match, nats, "detections.pending", "NATS")
-  Rel(nats, supervisor, "Desambigua e confirma")
-  Rel(supervisor, nats, "detections.confirmed", "NATS")
-  Rel(nats, evidence, "Processa confirmadas")
-  Rel(evidence, s3, "Envia clipe", "S3")
-  Rel(evidence, catalog, "Grava e categoriza")
-  Rel(nats, webhook, "Enfileira entrega")
-  Rel(webhook, integ, "POST assinado", "HTTPS")
-  Rel(jobs, catalog, "Mantém dados")
-  Rel(router, obs, "Registra métricas")
+  spa --> router
+  integ --> router
+  ia --> router
+  router -->|valida| auth
+  router --> handlers
+  router --> mcp
+  handlers --> acoes
+  mcp --> acoes
+  handlers --> catalog
+  acoes --> catalog
+  handlers --> extras
+  catalog --> pg
+  extras --> s3
+
+  classDef pessoa fill:#08427b,stroke:#052e56,color:#ffffff
+  classDef sistema fill:#1168bd,stroke:#0b4884,color:#ffffff
+  classDef externo fill:#6b6b6b,stroke:#4d4d4d,color:#ffffff
+  classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff
+  classDef componente fill:#85bbf0,stroke:#5d82a8,color:#000000
+  class spa,pg,s3 container
+  class integ,ia externo
+  class router,auth,handlers,mcp,acoes,catalog,extras componente
+  style api fill:none,stroke:#888,stroke-dasharray:6 4
+```
+
+**Caminho da detecção** (do áudio à veiculação confirmada). As setas marcadas com NATS passam pelo barramento de eventos:
+
+```mermaid
+flowchart TB
+  radio["<b>Emissoras</b><br/>[Sistema externo]"]
+
+  subgraph api[" "]
+    ing["<b>Workers de captura</b><br/>[ingestor + ffmpeg]"]
+    match["<b>Motor de matching</b><br/>[match]"]
+    idx["<b>Índice em memória</b><br/>[index]"]
+    sup["<b>Supervisor</b><br/>[supervisor]"]
+    ev["<b>Evidência e auditoria</b><br/>[evidence, audit]"]
+    wh["<b>Webhooks</b><br/>[webhook]"]
+    cat["<b>Catálogo e categorização</b><br/>[catalog]"]
+  end
+
+  s3[("<b>MinIO</b>")]
+  pg[("<b>PostgreSQL</b>")]
+  integ["<b>Integradores</b><br/>[Sistema externo]"]
+
+  radio -->|áudio| ing
+  ing -->|janelas de 4 s| match
+  match <-->|hashes| idx
+  match -->|pendente · NATS| sup
+  sup -.->|1 worker por emissora| ing
+  sup -->|confirmada · NATS| ev
+  sup -->|confirmada · NATS| wh
+  ev -->|clipe| s3
+  ev --> cat
+  cat --> pg
+  wh -->|POST assinado| integ
+
+  classDef pessoa fill:#08427b,stroke:#052e56,color:#ffffff
+  classDef sistema fill:#1168bd,stroke:#0b4884,color:#ffffff
+  classDef externo fill:#6b6b6b,stroke:#4d4d4d,color:#ffffff
+  classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff
+  classDef componente fill:#85bbf0,stroke:#5d82a8,color:#000000
+  class radio,integ externo
+  class pg,s3 container
+  class sup,ing,match,idx,ev,cat,wh componente
+  style api fill:none,stroke:#888,stroke-dasharray:6 4
+
+  classDef pessoa fill:#08427b,stroke:#052e56,color:#ffffff
+  classDef sistema fill:#1168bd,stroke:#0b4884,color:#ffffff
+  classDef externo fill:#6b6b6b,stroke:#4d4d4d,color:#ffffff
+  classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff
+  classDef componente fill:#85bbf0,stroke:#5d82a8,color:#000000
+  class radio,integ externo
+  class nats,pg,s3 container
+  class sup,ing,match,idx,ev,cat,wh componente
+  style api fill:none,stroke:#888,stroke-dasharray:6 4
 ```
 
 | Componente | O que faz |
@@ -202,19 +269,34 @@ C4Component
 
 ## Visão de implantação
 
+A caixa tracejada é a VM Linux no Google Cloud.
+
 ```mermaid
-flowchart LR
-  U(["Usuário"]) -->|HTTPS| CF["Cloudflare<br/>Pages (frontend)"]
-  U -->|HTTPS| CFT["Cloudflare Tunnel<br/>api.e-monitor.online"]
-  CFT --> VM
-  subgraph VM["VM Linux no Google Cloud"]
-    direction TB
-    DC["Docker Compose:<br/>api, fingerprint, clap-verifier,<br/>postgres, nats, minio, redis,<br/>prometheus, grafana, alertmanager,<br/>jaeger, backup, node-exporter"]
-    DISK[("Discos persistentes<br/>banco, evidências, masters")]
-    RUN["Runner do GitHub Actions<br/>(só trabalha durante o deploy)"]
-    DC --- DISK
+flowchart TB
+  u(["Usuário"])
+  gh["<b>GitHub Actions</b>"]
+  tunnel["<b>Cloudflare Tunnel</b><br/>API em HTTPS"]
+  pages["<b>Cloudflare Pages</b><br/>frontend"]
+
+  subgraph vm[" "]
+    run["<b>Runner do GitHub</b><br/>só no deploy"]
+    dc["<b>Docker Compose</b><br/>api · fingerprint · postgres<br/>nats · minio · backup<br/>observabilidade"]
+    disk[("<b>Discos persistentes</b><br/>banco · evidências · masters")]
   end
-  GH["GitHub Actions"] -.->|conexão de saída| RUN
+
+  u --> pages
+  u --> tunnel
+  tunnel --> dc
+  gh -.->|jobs · o runner busca| run
+  run -->|deploy.sh| dc
+  dc --- disk
+  classDef pessoa fill:#08427b,stroke:#052e56,color:#ffffff
+  classDef externo fill:#6b6b6b,stroke:#4d4d4d,color:#ffffff
+  classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff
+  class u pessoa
+  class pages,tunnel,gh externo
+  class dc,disk,run container
+  style vm fill:none,stroke:#888,stroke-dasharray:6 4
 ```
 
 Os dados que não podem ser perdidos (banco, evidências, arquivos-mestre) ficam em discos persistentes montados nos contêineres, separados do disco do sistema. Os detalhes de operação estão em [Deploy](Deploy).

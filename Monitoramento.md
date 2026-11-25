@@ -15,14 +15,23 @@ A pilha é toda auto-hospedada e sobe no mesmo Docker Compose da aplicação:
 Além disso, o próprio portal tem telas de monitoramento (ver [no fim da página](#monitoramento-dentro-do-próprio-portal)).
 
 ```mermaid
-flowchart LR
-  API["API (Go)<br/>/metrics"] -->|scrape 15 s| PROM["Prometheus"]
-  NODE["node-exporter<br/>(arquivos .prom do backup)"] -->|scrape| PROM
-  BK["Serviço de backup"] -->|escreve métricas| NODE
-  PROM --> GRAF["Grafana<br/>3 dashboards"]
-  PROM -->|regras de alerta| AM["Alertmanager"]
-  AM --> CH["Canal de notificação"]
-  API -->|spans OTLP gRPC| JG["Jaeger"]
+flowchart TB
+  API["<b>API (Go)</b><br/>/metrics"]
+  BK["<b>Serviço de backup</b>"]
+  NODE["<b>node-exporter</b>"]
+  PROM["<b>Prometheus</b>"]
+  GRAF["<b>Grafana</b><br/>3 dashboards"]
+  AM["<b>Alertmanager</b>"]
+  CH(["Canal de notificação"])
+  JG["<b>Jaeger</b><br/>traces"]
+
+  BK -->|arquivos .prom| NODE
+  API -->|scrape 15 s| PROM
+  NODE -->|scrape| PROM
+  API -->|spans OTLP| JG
+  PROM --> GRAF
+  PROM -->|regras| AM
+  AM --> CH
 ```
 
 ---

@@ -12,18 +12,22 @@ O frontend **não** passa por estes workflows para ser publicado: o Cloudflare P
 
 ```mermaid
 flowchart TB
-  P["Push no master"] --> CI["backend-ci"]
-  P --> MIR["public-mirror"]
-  P --> CFP["Cloudflare Pages<br/>(publica o frontend)"]
-  CI --> B["job build"]
-  CI --> T["job test"]
-  T --> SON["SonarCloud<br/>(só no master)"]
-  CI -->|verde no SHA| G["deploy-backend<br/>(botão manual)"]
-  G --> PORT["Portão"]
-  PORT --> VM["Runner na VM:<br/>scripts/deploy.sh"]
-  MIR --> TRAVA["Trava anti-vazamento"]
-  TRAVA -->|aprovada| PUB["Repositório público (espelho)"]
-  TRAVA -->|reprovada| FAIL["Nada é publicado"]
+  P(["Push no master"])
+  CI["<b>backend-ci</b><br/>build · vet · testes · Sonar"]
+  MIR["<b>public-mirror</b><br/>espelho + trava"]
+  CFP["<b>Cloudflare Pages</b><br/>publica o frontend"]
+  G["<b>deploy-backend</b><br/>botão + portão"]
+  VM["<b>Runner na VM</b><br/>deploy.sh"]
+  PUB(["Repo público"])
+  FAIL(["Nada publicado"])
+
+  P --> CI
+  P --> MIR
+  P --> CFP
+  CI -->|verde no SHA| G
+  G --> VM
+  MIR -->|aprovada| PUB
+  MIR -->|reprovada| FAIL
 ```
 
 ---
@@ -83,27 +87,24 @@ Duas execuções nunca rodam ao mesmo tempo, e uma execução em andamento nunca
 ### Os portões
 
 ```mermaid
+%%{init: {"sequence": {"actorMargin": 30, "width": 120, "boxMargin": 6, "noteMargin": 6}}}%%
 sequenceDiagram
   autonumber
-  actor Aprov as Aprovador
+  actor A as Aprovador
   participant GH as GitHub Actions
-  participant P as Job portão
+  participant P as Portão
   participant R as Runner na VM
-  participant D as scripts/deploy.sh
-
-  Aprov->>GH: Run workflow (motivo)
-  GH->>P: Inicia o job portão
-  P->>P: 1. Branch precisa ser master
-  P->>GH: 2. Busca o backend-ci do evento push neste SHA
-  alt Não existe, não terminou ou não está verde
-    GH-->>P: Falha
-    P-->>Aprov: Deploy recusado
-  else Verde
-    P->>R: Libera o job deploy
-    R->>R: 3. Clone da VM no master e SHA presente no origin/master
-    R->>D: Executa com DEPLOY_SHA igual ao SHA aprovado
-    D->>D: Backup, sombra, build, subida, tripwire e health check
-    D-->>Aprov: Resumo com o commit publicado e o resultado
+  A->>GH: Run workflow + motivo
+  GH->>P: Inicia o portão
+  P->>P: Branch é master?
+  P->>GH: CI verde neste SHA?
+  alt Não
+    P-->>A: Deploy recusado
+  else Sim
+    P->>R: Libera o deploy
+    R->>R: SHA no origin/master?
+    R->>R: deploy.sh (DEPLOY_SHA)
+    R-->>A: Resumo do run
   end
 ```
 
