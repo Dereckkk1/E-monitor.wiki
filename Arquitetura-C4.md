@@ -118,6 +118,9 @@ flowchart TB
   fp --> pg
   bkp --> pg
   bkp --> r2
+  %% espaço vazio no canto: os botões de zoom do GitHub ficam ali
+  r2 ~~~ pad[" "]
+  style pad fill:none,stroke:none
 
   classDef pessoa fill:#08427b,stroke:#052e56,color:#ffffff
   classDef sistema fill:#1168bd,stroke:#0b4884,color:#ffffff
